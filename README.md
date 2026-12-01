@@ -21,35 +21,26 @@
 
 ### Сервер: ядра, память, диск, Docker
 
-Зайдите на сервер по SSH и вставьте одну строку (через `curl`):
+Зайдите по SSH на ВМ, где будут работать сервисы. Скачайте скрипт последнего выпуска через `curl` или `wget` и запустите из файла:
 
 ```bash
-curl -fsSL https://github.com/bx-shef/toolsai-server-check/releases/latest/download/toolsai_check.sh | bash
+curl -fsSLO https://github.com/bx-shef/toolsai-server-check/releases/latest/download/toolsai_check.sh && bash toolsai_check.sh
 ```
 
-или через `wget`:
-
 ```bash
-wget -qO- https://github.com/bx-shef/toolsai-server-check/releases/latest/download/toolsai_check.sh | bash
-```
-
-Если сначала хотите прочитать скрипт — скачайте и запустите отдельно:
-
-```bash
-curl -fsSLO https://github.com/bx-shef/toolsai-server-check/releases/latest/download/toolsai_check.sh
-bash toolsai_check.sh
+wget -O toolsai_check.sh https://github.com/bx-shef/toolsai-server-check/releases/latest/download/toolsai_check.sh && bash toolsai_check.sh
 ```
 
 Отдельная виртуальная машина только под сервисы (Битрикс24 на другой):
 
 ```bash
-curl -fsSL https://github.com/bx-shef/toolsai-server-check/releases/latest/download/toolsai_check.sh | bash -s -- --services-only
+bash toolsai_check.sh --services-only
 ```
 
 Со зрением — моделью, которая читает картинки ([toolsai-vision](https://github.com/bx-shef/toolsai-vision), включается по желанию), — флаг `--vision`: нормы выше на 4 ядра, 5 ГБ памяти и 3 ГБ диска. Флаги складываются: `--services-only --vision`.
 
 ```bash
-curl -fsSL https://github.com/bx-shef/toolsai-server-check/releases/latest/download/toolsai_check.sh | bash -s -- --vision
+bash toolsai_check.sh --vision
 ```
 
 ### Портал: PHP, модули, cron, исходящий HTTPS
@@ -170,7 +161,7 @@ Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скри�
 | Память | 21 ГБ | 29 ГБ | 37 ГБ |
 | SSD сверх Битрикса | +23 ГБ | +33 ГБ | +53 ГБ |
 
-Так считает `toolsai_check.sh --vision`.
+Так считает `toolsai_check.sh --vision`. Добавка к диску покрывает веса модели. Для образа нужно ещё около 0,1 ГБ. Сам сервис зрения требует Docker 24+ с `docker compose`; скрипт проверяет только наличие команды `docker`.
 
 Добавки к основе Битрикс24 (4–8 ГБ) по функциям:
 
@@ -198,7 +189,7 @@ Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скри�
 | ВМ | Что на ней | Что запустить |
 |---|---|---|
 | ВМ 1 — Битрикс24 | портал и модули Tools AI (модель в облаке сверху почти ничего не берёт, Docker не нужен) | `https://ваш-портал/toolsai_check.php?layout=split` |
-| ВМ 2 — сервисы | Docker и наши контейнеры | `sudo bash toolsai_check.sh --services-only` |
+| ВМ 2 — сервисы | Docker и наши контейнеры | `bash toolsai_check.sh --services-only` |
 
 Пороги для ВМ 2 — расчёт по таблице добавок выше (сумма памяти сервисов и ядра, которые днём нужны распознаванию, файлам и эмбеддингам). Уровня «с запасом» для ВМ 2 нет:
 
@@ -214,7 +205,7 @@ Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скри�
 
 ## Состояние и план
 
-- Версия — 1.2.0 ([выпуски](https://github.com/bx-shef/toolsai-server-check/releases)); в main сверх неё — ссылка на [toolsai-vision](https://github.com/bx-shef/toolsai-vision).
+- Версия — 1.2.0 ([выпуски](https://github.com/bx-shef/toolsai-server-check/releases)).
 - Проверки: `toolsai_check.php` (портал), `toolsai_check.sh` (сервер; режимы `--services-only` и `--vision`).
 - Открытых issue нет; нормы по уровням сверяются с требованиями сервисов линейки при их изменении.
 

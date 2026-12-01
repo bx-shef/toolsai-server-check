@@ -49,9 +49,39 @@ out=$(env $base TOOLSAI_CHECK_CORES=8 TOOLSAI_CHECK_MEM_GB=16 TOOLSAI_CHECK_DISK
 if grep -qE "TAI1|Пришлите|пришлите" <<<"$out"; then echo "FAIL просьба прислать результат"; fail=1; else echo "ok   нечего присылать"; fi
 run "подсказка при нехватке" "→ добавьте ядра" TOOLSAI_CHECK_DOCKER=1 TOOLSAI_CHECK_VIRT=kvm TOOLSAI_CHECK_PORTS= TOOLSAI_CHECK_CORES=4 TOOLSAI_CHECK_MEM_GB=16 TOOLSAI_CHECK_DISK_GB=20 TOOLSAI_CHECK_AVX2=1
 run "сводка: что исправить" "✗ ядра: есть 4, нужно от 8" TOOLSAI_CHECK_DOCKER=1 TOOLSAI_CHECK_VIRT=kvm TOOLSAI_CHECK_PORTS= TOOLSAI_CHECK_CORES=4 TOOLSAI_CHECK_MEM_GB=16 TOOLSAI_CHECK_DISK_GB=20 TOOLSAI_CHECK_AVX2=1
-# версия в скриптах = последняя в CHANGELOG
-cl=$(grep -m1 '^## ' CHANGELOG.md | sed 's/^## //' | tr -d '\r')
+# При чтении из stdin Bash должен передать флаги в main, как при запуске файла.
+fixture=($base TOOLSAI_CHECK_CORES=12 TOOLSAI_CHECK_MEM_GB=24 TOOLSAI_CHECK_DISK_GB=30 TOOLSAI_CHECK_AVX2=1)
+for args in "" "--services-only" "--vision" "--services-only --vision"; do
+  file_out=$(env "${fixture[@]}" bash toolsai_check.sh $args)
+  stdin_out=$(env "${fixture[@]}" bash -s -- $args < toolsai_check.sh)
+  if [[ -n $file_out && $stdin_out == "$file_out" ]]; then echo "ok   stdin $args"; else echo "FAIL stdin $args"; fail=1; fi
+done
+
+# Первый заголовок релиза в CHANGELOG должен совпадать с версиями обоих скриптов.
+check_versions() {
+  local release
+  release=$(awk '/^##[[:blank:]]+[0-9]+[.][0-9]+[.][0-9]+[[:space:]]*$/ { sub(/\r$/, ""); print $2; exit }') || return 1
+  if [[ -n $release && $release == "$1" && $release == "$2" ]]; then
+    echo "ok   версия $release"
+  else
+    echo "FAIL версия: changelog=$release sh=$1 php=$2"
+    return 1
+  fi
+}
+
 shv=$(sed -n 's/^VERSION="\(.*\)"/\1/p' toolsai_check.sh)
 phpv=$(sed -n "s/.*TOOLSAI_CHECK_VERSION = '\(.*\)';.*/\1/p" toolsai_check.php | tr -d '\r')
-if [ "$cl" = "$shv" ] && [ "$cl" = "$phpv" ]; then echo "ok   версия $cl"; else echo "FAIL версия: changelog=$cl sh=$shv php=$phpv"; fail=1; fi
+check_versions "$shv" "$phpv" < CHANGELOG.md || fail=1
+
+releases=$'## 2.10.3\n\n## 2.9.0'
+check_versions 2.10.3 2.10.3 <<< "$releases" || fail=1
+check_versions 2.10.3 2.10.3 <<< $'## Не выпущено\n\n'"$releases" || fail=1
+for versions in "2.9.0 2.10.3" "2.10.3 2.9.0" "2.9.0 2.9.0"; do
+  if check_versions $versions <<< "$releases" > /dev/null; then
+    echo "FAIL пропущено рассогласование версий: $versions"; fail=1
+  fi
+done
+if check_versions "" "" <<< "## Не выпущено" > /dev/null; then
+  echo "FAIL пустые версии приняты за релиз"; fail=1
+fi
 exit $fail
