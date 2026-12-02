@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tools AI — проверка сервера. Только читает, ничего не меняет и не отправляет.
-# Запуск: curl -fsSL https://github.com/bx-shef/toolsai-server-check/releases/latest/download/toolsai_check.sh | bash
+# Запуск: bash toolsai_check.sh
 # Флаги (складываются): --services-only — отдельная ВМ под сервисы; --vision — со зрением (картинки).
 # Пороги — из системных требований Tools AI: минимум, средний, с запасом.
 
@@ -170,5 +170,5 @@ main() {
   fi
 }
 
-# Выполняется только при запуске файла, а не при source (тесты).
-if [ "${BASH_SOURCE[0]}" = "$0" ]; then main "$@"; fi
+# При запуске через bash -s источник пуст. При source только определяем функции.
+if [[ -z ${BASH_SOURCE[0]:-} || ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi
