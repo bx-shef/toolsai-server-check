@@ -62,7 +62,7 @@ for args in "" "--services-only" "--vision" "--services-only --vision"; do
   fi
 done
 
-if source_out=$(bash -uc 'source toolsai_check.sh; declare -F main >/dev/null') && [[ -z $source_out ]]; then
+if source_out=$(bash -uc 'source ./toolsai_check.sh && declare -F main >/dev/null') && [[ -z $source_out ]]; then
   echo "ok   source"
 else
   echo "FAIL source"
