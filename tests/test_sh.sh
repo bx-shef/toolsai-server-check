@@ -52,10 +52,22 @@ run "сводка: что исправить" "✗ ядра: есть 4, нуж�
 # При чтении из stdin Bash должен передать флаги в main, как при запуске файла.
 fixture=($base TOOLSAI_CHECK_CORES=12 TOOLSAI_CHECK_MEM_GB=24 TOOLSAI_CHECK_DISK_GB=30 TOOLSAI_CHECK_AVX2=1)
 for args in "" "--services-only" "--vision" "--services-only --vision"; do
-  file_out=$(env "${fixture[@]}" bash toolsai_check.sh $args)
-  stdin_out=$(env "${fixture[@]}" bash -s -- $args < toolsai_check.sh)
-  if [[ -n $file_out && $stdin_out == "$file_out" ]]; then echo "ok   stdin $args"; else echo "FAIL stdin $args"; fail=1; fi
+  if file_out=$(env "${fixture[@]}" bash toolsai_check.sh $args) &&
+     stdin_out=$(env "${fixture[@]}" bash -s -- $args < toolsai_check.sh) &&
+     [[ -n $file_out && $stdin_out == "$file_out" ]]; then
+    echo "ok   stdin $args"
+  else
+    echo "FAIL stdin $args"
+    fail=1
+  fi
 done
+
+if source_out=$(bash -uc 'source toolsai_check.sh; declare -F main >/dev/null') && [[ -z $source_out ]]; then
+  echo "ok   source"
+else
+  echo "FAIL source"
+  fail=1
+fi
 
 # Первый заголовок релиза в CHANGELOG должен совпадать с версиями обоих скриптов.
 check_versions() {
