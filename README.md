@@ -31,6 +31,14 @@ curl -fsSLO https://github.com/bx-shef/toolsai-server-check/releases/latest/down
 wget -O toolsai_check.sh https://github.com/bx-shef/toolsai-server-check/releases/latest/download/toolsai_check.sh && bash toolsai_check.sh
 ```
 
+При необходимости запуска через stdin сначала скачайте файл командой выше, затем передайте его Bash:
+
+```bash
+bash -s -- --services-only --vision < toolsai_check.sh
+```
+
+Без флагов достаточно `bash -s < toolsai_check.sh`.
+
 Отдельная виртуальная машина только под сервисы (Битрикс24 на другой):
 
 ```bash
@@ -64,7 +72,7 @@ rm /home/bitrix/www/toolsai_check.php
 Сервер подходит:
 
 ```
-Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скрипт только читает, ничего не меняет и не отправляет.
+Tools AI — проверка сервера (toolsai_check.sh 1.2.1). Скрипт только читает, ничего не меняет и не отправляет.
 
 Режим: Битрикс24 и сервисы на одной ВМ.
 Знаки: ✓ в порядке, ⚠ стоит проверить, ✗ нужно исправить.
@@ -89,7 +97,7 @@ Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скри�
 Сервер не подходит:
 
 ```
-Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скрипт только читает, ничего не меняет и не отправляет.
+Tools AI — проверка сервера (toolsai_check.sh 1.2.1). Скрипт только читает, ничего не меняет и не отправляет.
 
 Режим: Битрикс24 и сервисы на одной ВМ.
 Знаки: ✓ в порядке, ⚠ стоит проверить, ✗ нужно исправить.
@@ -205,7 +213,7 @@ Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скри�
 
 ## Состояние и план
 
-- Версия — 1.2.0 ([выпуски](https://github.com/bx-shef/toolsai-server-check/releases)).
+- Версия — 1.2.1 ([выпуски](https://github.com/bx-shef/toolsai-server-check/releases)).
 - Проверки: `toolsai_check.php` (портал), `toolsai_check.sh` (сервер; режимы `--services-only` и `--vision`).
 - Открытых issue нет; нормы по уровням сверяются с требованиями сервисов линейки при их изменении.
 
