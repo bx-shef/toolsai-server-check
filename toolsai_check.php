@@ -11,7 +11,7 @@
  * (сервисы проверяются на своей ВМ: sudo bash toolsai_check.sh --services-only).
  */
 
-const TOOLSAI_CHECK_VERSION = '1.2.0';
+const TOOLSAI_CHECK_VERSION = '1.2.1';
 const TOOLSAI_LICENSE_HOST = 'license.bx-shef.by';
 const TOOLSAI_MIN_DISK_GB = 20; // «минимум» из системных требований, свободно сверх Битрикса
 
@@ -119,7 +119,10 @@ function toolsai_host_from_url(string $url): ?string
     if (!$p || ($p['scheme'] ?? '') !== 'https' || empty($p['host'])) {
         return null;
     }
-    return preg_match('/^[a-z0-9.-]+$/i', $p['host']) ? $p['host'] : null;
+    if (!preg_match('/^[a-z0-9.-]+$/i', $p['host'])) {
+        return null;
+    }
+    return $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '');
 }
 
 /** Проверочный HTTPS-запрос без данных (HEAD). Любой HTTP-ответ — соединение есть. */

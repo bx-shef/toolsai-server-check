@@ -62,6 +62,20 @@ for args in "" "--services-only" "--vision" "--services-only --vision"; do
   fi
 done
 
+for entry in file stdin; do
+  check_cli() {
+    if [[ $entry == file ]]; then bash toolsai_check.sh "$@"; else bash -s -- "$@" < toolsai_check.sh; fi
+  }
+  if ! help_out=$(check_cli --help) || ! grep -qF -- '--strict' <<<"$help_out"; then echo "FAIL справка $entry"; fail=1; fi
+  rc=0
+  check_cli --visoin >/dev/null 2>&1 || rc=$?
+  if [[ $rc != 2 ]]; then echo "FAIL неизвестный флаг $entry"; fail=1; fi
+  rc=0
+  TOOLSAI_CHECK_CORES=1 check_cli --strict >/dev/null || rc=$?
+  if [[ $rc != 1 ]]; then echo "FAIL код неготовности $entry"; fail=1; fi
+done
+if ! env "${fixture[@]}" bash toolsai_check.sh --strict >/dev/null; then echo "FAIL код готовности"; fail=1; fi
+
 if source_out=$(bash -uc 'source ./toolsai_check.sh && declare -F main >/dev/null') && [[ -z $source_out ]]; then
   echo "ok   source"
 else

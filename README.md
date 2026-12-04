@@ -31,6 +31,15 @@ curl -fsSLO https://github.com/bx-shef/toolsai-server-check/releases/latest/down
 wget -O toolsai_check.sh https://github.com/bx-shef/toolsai-server-check/releases/latest/download/toolsai_check.sh && bash toolsai_check.sh
 ```
 
+При необходимости запуска через stdin сначала скачайте файл командой выше, затем передайте его Bash:
+
+```bash
+bash -s -- --services-only --vision < toolsai_check.sh
+```
+
+Без флагов достаточно `bash -s < toolsai_check.sh`. Флаг `--help` показывает справку.
+Для автоматизации добавьте `--strict`: скрипт вернёт 1, если сервер не готов. Неизвестный флаг возвращает 2.
+
 Отдельная виртуальная машина только под сервисы (Битрикс24 на другой):
 
 ```bash
@@ -64,7 +73,7 @@ rm /home/bitrix/www/toolsai_check.php
 Сервер подходит:
 
 ```
-Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скрипт только читает, ничего не меняет и не отправляет.
+Tools AI — проверка сервера (toolsai_check.sh 1.2.1). Скрипт только читает, ничего не меняет и не отправляет.
 
 Режим: Битрикс24 и сервисы на одной ВМ.
 Знаки: ✓ в порядке, ⚠ стоит проверить, ✗ нужно исправить.
@@ -89,7 +98,7 @@ Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скри�
 Сервер не подходит:
 
 ```
-Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скрипт только читает, ничего не меняет и не отправляет.
+Tools AI — проверка сервера (toolsai_check.sh 1.2.1). Скрипт только читает, ничего не меняет и не отправляет.
 
 Режим: Битрикс24 и сервисы на одной ВМ.
 Знаки: ✓ в порядке, ⚠ стоит проверить, ✗ нужно исправить.
@@ -133,7 +142,7 @@ Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скри�
 - версии модулей Битрикс24: `ai` не ниже 26.1000, `crm` не ниже 26.800, модуль `im` установлен;
 - агенты работают на cron;
 - исходящий HTTPS до `license.bx-shef.by`;
-- исходящий HTTPS до адреса модели — добавьте в адрес параметр: `https://ваш-портал/toolsai_check.php?model=https://адрес-модели`;
+- исходящий HTTPS до хоста и порта модели (HEAD на корень; любой HTTP-ответ подтверждает соединение) — добавьте в адрес параметр: `https://ваш-портал/toolsai_check.php?model=https://адрес-модели`;
 - свободное место на диске (минимум +20 ГБ сверх Битрикса);
 - `memory_limit` PHP.
 
@@ -205,7 +214,7 @@ Tools AI — проверка сервера (toolsai_check.sh 1.2.0). Скри�
 
 ## Состояние и план
 
-- Версия — 1.2.0 ([выпуски](https://github.com/bx-shef/toolsai-server-check/releases)).
+- Версия — 1.2.1 ([выпуски](https://github.com/bx-shef/toolsai-server-check/releases)).
 - Проверки: `toolsai_check.php` (портал), `toolsai_check.sh` (сервер; режимы `--services-only` и `--vision`).
 - Открытых issue нет; нормы по уровням сверяются с требованиями сервисов линейки при их изменении.
 
