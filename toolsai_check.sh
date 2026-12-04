@@ -78,11 +78,18 @@ check_line() { # ok|warn|fail "что проверено" "найдено" "но
 }
 
 main() {
-  local arg
+  local arg strict=0
   for arg in "$@"; do
     case $arg in
       --services-only) MODE=svc ;;
       --vision) VISION=1 ;;
+      --strict) strict=1 ;;
+      -h|--help)
+        echo 'Запуск: bash toolsai_check.sh [--services-only] [--vision] [--strict]'
+        echo 'Через stdin: bash -s -- [флаги] < toolsai_check.sh'
+        echo '--strict: код 1, если сервер не готов; неизвестный флаг: код 2.'
+        return 0 ;;
+      *) printf 'Неизвестный флаг: %s. Справка: --help.\n' "$arg" >&2; return 2 ;;
     esac
   done
   if [ "$MODE" = svc ]; then
@@ -168,6 +175,8 @@ main() {
     echo "Проверьте:"
     local w; for w in "${warns[@]}"; do echo "  ⚠ $w"; done
   fi
+  if [ "$strict" = 1 ] && [ ${#todo[@]} -gt 0 ]; then return 1; fi
+  return 0
 }
 
 # При запуске через bash -s источник пуст. При source только определяем функции.

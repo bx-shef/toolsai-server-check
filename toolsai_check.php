@@ -119,7 +119,10 @@ function toolsai_host_from_url(string $url): ?string
     if (!$p || ($p['scheme'] ?? '') !== 'https' || empty($p['host'])) {
         return null;
     }
-    return preg_match('/^[a-z0-9.-]+$/i', $p['host']) ? $p['host'] : null;
+    if (!preg_match('/^[a-z0-9.-]+$/i', $p['host'])) {
+        return null;
+    }
+    return $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '');
 }
 
 /** Проверочный HTTPS-запрос без данных (HEAD). Любой HTTP-ответ — соединение есть. */

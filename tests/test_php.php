@@ -37,6 +37,7 @@ t('итог: не хватает', $s['done'] === false && count($s['missing']) 
 
 // адрес модели
 t('https принят', toolsai_host_from_url('https://api.example.com/v1') === 'api.example.com');
+t('порт HTTPS сохранён', toolsai_host_from_url('https://api.example.com:8443/v1') === 'api.example.com:8443');
 t('http отклонён', toolsai_host_from_url('http://api.example.com') === null);
 t('мусор отклонён', toolsai_host_from_url('file:///etc/passwd') === null);
 
