@@ -11,6 +11,8 @@ function statuses(array $rows): array { return array_column($rows, 0); }
 // расширения
 t('все расширения есть', !in_array('fail', statuses(toolsai_check_php('8.3.0', toolsai_required_extensions())), true));
 t('нет curl', in_array('fail', statuses(toolsai_check_php('8.3.0', ['json', 'mbstring', 'openssl', 'zlib'])), true));
+$noCurl = array_values(array_filter(toolsai_check_php('8.3.0', ['json', 'mbstring', 'openssl', 'zlib']), fn($r) => $r[0] === 'fail'));
+t('подсказка называет расширение', ($noCurl[0][4] ?? '') === 'включите расширение curl в настройках PHP и перезапустите веб-сервер');
 
 // модули
 $ok = toolsai_check_modules(['ai' => '26.1000.0', 'crm' => '26.800.0', 'im' => '25.0.0']);

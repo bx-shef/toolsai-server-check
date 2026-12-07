@@ -11,7 +11,7 @@
  * (сервисы проверяются на своей ВМ: sudo bash toolsai_check.sh --services-only).
  */
 
-const TOOLSAI_CHECK_VERSION = '1.2.1';
+const TOOLSAI_CHECK_VERSION = '1.3.0';
 const TOOLSAI_LICENSE_HOST = 'license.bx-shef.by';
 const TOOLSAI_MIN_DISK_GB = 20; // «минимум» из системных требований, свободно сверх Битрикса
 
@@ -39,7 +39,7 @@ function toolsai_check_php(string $version, array $loaded): array
     foreach (toolsai_required_extensions() as $ext) {
         $rows[] = in_array($ext, $loaded, true)
             ? toolsai_row('ok', "Расширение $ext", 'есть', 'должно быть включено')
-            : toolsai_row('fail', "Расширение $ext", 'нет', 'должно быть включено', 'включите расширение $ext в настройках PHP и перезапустите веб-сервер');
+            : toolsai_row('fail', "Расширение $ext", 'нет', 'должно быть включено', "включите расширение $ext в настройках PHP и перезапустите веб-сервер");
     }
     return $rows;
 }
