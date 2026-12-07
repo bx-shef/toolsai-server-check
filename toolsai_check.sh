@@ -31,7 +31,7 @@ AST_HOST_CORES=2; AST_HOST_MEM=4; AST_HOST_DISK=20
 # --with-assistant: помощник на этой же ВМ. Добавка к каждому уровню:
 # ядра — предел веб-процесса по умолчанию (ASSISTANT_CPUS=2);
 # память — сумма пределов контейнеров по умолчанию (1 ГБ + 512 + 512 + 512 + 128 + 256 МБ ≈ 3 ГБ);
-# диск — образы (~1 ГБ), журналы (6 контейнеров × 100 МБ), база и файлы чата.
+# диск — образы (~1 ГБ), журналы контейнеров (до 0,4 ГБ), база и файлы чата.
 AST_CORES=2; AST_MEM=3; AST_DISK=5
 WITH_AST=0
 COMPOSE_MIN="2.24"
@@ -59,7 +59,7 @@ detect_docker() {
 detect_compose() { # версия docker compose или пусто
   [ -n "${TOOLSAI_CHECK_COMPOSE+x}" ] && { echo "$TOOLSAI_CHECK_COMPOSE"; return; }
   command -v docker >/dev/null 2>&1 || return 0
-  docker compose version --short 2>/dev/null | head -1 | tr -dc '0-9.'
+  docker compose version --short 2>/dev/null | head -1 | sed 's/^v//; s/[-+].*//' | tr -dc '0-9.'
 }
 detect_virt() {
   [ -n "${TOOLSAI_CHECK_VIRT:-}" ] && { echo "$TOOLSAI_CHECK_VIRT"; return; }
@@ -84,28 +84,37 @@ ver_ge() {
 
 # Адрес сервиса: только http(s)://хост[:порт][/путь] — без логина, пароля и параметров, поэтому его можно печатать.
 valid_url() { [[ $1 =~ ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]]; }
-url_origin() { [[ $1 =~ ^(https?://[^/]+) ]] && echo "${BASH_REMATCH[1]}"; }
 
-# GET без данных, без перехода по перенаправлениям: первая строка — код HTTP (000 — нет соединения,
-# nocli — нет ни curl, ни wget), дальше — до 8 КБ тела. Тело не печатается, из него берутся только поля.
-# Тестам — TOOLSAI_CHECK_HTTP_STUB: команда, которая получает адрес и печатает то же самое.
-http_get() {
-  if [ -n "${TOOLSAI_CHECK_HTTP_STUB:-}" ]; then "$TOOLSAI_CHECK_HTTP_STUB" "$1"; return; fi
-  local out code nl=$'\n'
-  if command -v curl >/dev/null 2>&1; then
-    out=$(curl -s -m 10 --proto '=http,https' -w "${nl}%{http_code}" "$1" 2>/dev/null | tail -c 8200)
-    code=${out##*$nl}
-    case $out in *$nl*) out=${out%$nl*} ;; *) out="" ;; esac
-    printf '%s\n%s\n' "${code:-000}" "$out"
-  elif command -v wget >/dev/null 2>&1; then
-    if out=$(wget -q -T 10 --max-redirect=0 -O - "$1" 2>/dev/null); then printf '200\n%s\n' "${out:0:8192}"; else printf '000\n'; fi
-  else
-    printf 'nocli\n'
-  fi
+# Чем делать запрос: curl, wget или ничего. Тестам — TOOLSAI_CHECK_HTTP_CLI (только при TOOLSAI_CHECK_TEST=1).
+http_cli() {
+  if [ "${TOOLSAI_CHECK_TEST:-}" = 1 ] && [ -n "${TOOLSAI_CHECK_HTTP_CLI:-}" ]; then echo "$TOOLSAI_CHECK_HTTP_CLI"; return; fi
+  if command -v curl >/dev/null 2>&1; then echo curl; elif command -v wget >/dev/null 2>&1; then echo wget; else echo none; fi
 }
-# Поля плоского JSON из ответа /health: только безопасные символы.
-json_str() { grep -o "\"$1\":\"[^\"]*\"" <<<"$2" | head -1 | cut -d'"' -f4 | tr -cd 'A-Za-z0-9._-'; }
-json_list() { grep -o "\"$1\":\[[^]]*\]" <<<"$2" | head -1 | cut -d'[' -f2 | tr -cd 'A-Za-z0-9._,-'; }
+
+# GET без данных и без перехода по перенаправлениям, не дольше 15 с, читается не больше 9 КБ ответа.
+# Печатает: первая строка — код HTTP (000 — нет соединения, nocli — нет ни curl, ни wget), дальше — заголовки
+# и тело как есть. Ответ не выводится пользователю: из него берутся только код и отдельные поля.
+# Тестам — TOOLSAI_CHECK_HTTP_STUB (только при TOOLSAI_CHECK_TEST=1): команда, которая получает адрес и печатает то же.
+http_get() {
+  if [ "${TOOLSAI_CHECK_TEST:-}" = 1 ] && [ -n "${TOOLSAI_CHECK_HTTP_STUB:-}" ]; then "$TOOLSAI_CHECK_HTTP_STUB" "$1"; return; fi
+  local out code tmo=() mr=()
+  command -v timeout >/dev/null 2>&1 && tmo=(timeout 15)
+  case $(http_cli) in
+    curl)  # -q: без ~/.curlrc; -i: код берётся из строки статуса, поэтому обрезка тела его не теряет
+      out=$("${tmo[@]}" curl -q -s -i -m 10 --proto '=http,https' "$1" 2>/dev/null | head -c 9216) ;;
+    wget)  # -S: заголовки в stderr — код виден и при 3xx/4xx/5xx; busybox не знает --max-redirect
+      wget --help 2>&1 | grep -q -- --max-redirect && mr=(--max-redirect=0)
+      out=$("${tmo[@]}" wget -S -q -T 10 -t 1 "${mr[@]}" -O - "$1" 2>&1 | head -c 9216) ;;
+    *) printf 'nocli\n'; return ;;
+  esac
+  # последняя строка статуса: перед ответом сервера может быть ответ прокси
+  code=$(grep -aoE '^ *HTTP/[0-9.]+ [0-9]{3}' <<<"$out" | tail -1 | awk '{print $2}')
+  printf '%s\n%s\n' "${code:-000}" "$out"
+}
+# Поля JSON из ответа /health: только безопасные символы и не длиннее 64 (список — 512).
+json_str() { grep -aoE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" <<<"$2" | head -1 | sed 's/^[^:]*:[[:space:]]*"//; s/"$//' | tr -cd 'A-Za-z0-9._-' | head -c 64; }
+json_list() { grep -aoE "\"$1\"[[:space:]]*:[[:space:]]*\[[^]]*\]" <<<"$2" | head -1 | cut -d'[' -f2 | tr -cd 'A-Za-z0-9._,-' | head -c 512; }
+json_true() { grep -aqE "\"$1\"[[:space:]]*:[[:space:]]*true" <<<"$2"; }
 
 # Уровень по ресурсам: min / mid / full / none
 level_of() { # cores mem disk
@@ -151,8 +160,8 @@ main() {
   local arg val strict=0
   for arg in "$@"; do
     case $arg in
-      --services-only) MODE=svc ;;
-      --assistant-host) MODE=ast ;;
+      --services-only) [ "$MODE" = ast ] && MODE=both || MODE=svc ;;
+      --assistant-host) [ "$MODE" = svc ] && MODE=both || MODE=ast ;;
       --vision) VISION=1 ;;
       --with-assistant) WITH_AST=1 ;;
       --urls-only) URLS_ONLY=1 ;;
@@ -167,6 +176,9 @@ main() {
       *) printf 'Неизвестный флаг: %s. Справка: --help.\n' "${arg%%=*}" >&2; return 2 ;;
     esac
   done
+  if [ "$MODE" = both ]; then
+    echo '--services-only и --assistant-host не складываются: помощник на ВМ сервисов — --services-only --with-assistant.' >&2; return 2
+  fi
   if [ "$URLS_ONLY" = 1 ] && [ -z "$ASSISTANT_URL$COWORK_URL$PORTAL_URL" ]; then
     echo '--urls-only без адресов: укажите --assistant-url, --cowork-url или --portal-url.' >&2; return 2
   fi
@@ -312,41 +324,42 @@ check_resources() {
   echo "Уровень по ресурсам: $(level_name "$lvl")"
 }
 
-# Причина сбоя по коду ответа.
-code_text() { case $1 in 000) echo "нет соединения";; *) echo "ответ $1";; esac; }
 
 # Готовность сервисов и связь с порталом. Дополняет svc_todo и svc_warns из main.
+# Адрес печатается целиком: valid_url пропускает только хост, порт и путь — секретов в нём нет.
 check_urls() {
   [ -n "$ASSISTANT_URL$COWORK_URL$PORTAL_URL" ] || return 0
-  local r code body ver commit ready miss o
+  local r code body ver commit miss why hint
   echo
   echo "Сервисы (GET без данных; ответ не печатается и не сохраняется):"
   if [ -n "$ASSISTANT_URL" ]; then
-    o=$(url_origin "$ASSISTANT_URL")
     r=$(http_get "$ASSISTANT_URL/health"); code=${r%%$'\n'*}; body=${r#*$'\n'}
+    ver=$(json_str version "$body"); commit=$(json_str commit "$body")
     if [ "$code" = nocli ]; then
-      check_line warn "Помощник $o" "нет curl и wget" "ответ /health: 200 ok" "установите curl"; svc_warns+=("нет curl и wget: адреса не проверены")
-    elif [ "$code" = 200 ] && { [ "${body:0:2}" = ok ] || grep -q '"ready":true' <<<"$body"; }; then
+      check_line warn "Помощник $ASSISTANT_URL" "нет curl и wget" "ответ /health: 200 ok" "установите curl"; svc_warns+=("нет curl и wget: адреса не проверены")
+    elif [ "$code" = 200 ] && { grep -aqxE 'ok\r?' <<<"$body" || json_true ready "$body"; }; then
       # Сейчас ответ — «ok»; JSON с ready/version/commit, как у shef.cowork, тоже принимается (toolsai-assistant#946).
-      ver=$(json_str version "$body"); commit=$(json_str commit "$body")
-      check_line ok "Помощник $o" "/health: 200 ok — сервер и база отвечают${ver:+, версия $ver}${commit:+, коммит $commit}" "ответ /health: 200 ok"
+      check_line ok "Помощник $ASSISTANT_URL" "/health: 200 ok — сервер и база отвечают${ver:+, версия $ver}${commit:+, коммит $commit}" "ответ /health: 200 ok"
       [ -n "$ver" ] || echo "  ℹ Версию помощник в /health не сообщает."
     else
-      check_line fail "Помощник $o" "/health: $(code_text "$code")" "ответ /health: 200 ok" \
-        "$( [ "$code" = 503 ] && echo 'база помощника недоступна: на сервере помощника docker compose ps и журнал postgres' || echo 'проверьте адрес, DNS, порт 443 и docker compose ps на сервере помощника')"
-      svc_todo+=("помощник $o: /health — $(code_text "$code")")
+      case $code in
+        000) why="нет соединения"; hint="проверьте адрес, DNS, порт и что контейнеры помощника запущены (docker compose ps)" ;;
+        200) why="ответ 200, но не «ok»"; hint="по адресу отвечает не помощник: проверьте адрес и порт" ;;
+        503) why="ответ 503"; hint="база помощника недоступна: на сервере помощника docker compose ps и журнал postgres" ;;
+        *) why="ответ $code"; hint="проверьте адрес и порт: /health помощника отвечает без входа и без перенаправлений" ;;
+      esac
+      check_line fail "Помощник $ASSISTANT_URL" "/health: $why" "ответ /health: 200 ok" "$hint"
+      svc_todo+=("помощник $ASSISTANT_URL: /health — $why")
     fi
   fi
   if [ -n "$COWORK_URL" ]; then
-    o=$(url_origin "$COWORK_URL")
     r=$(http_get "$COWORK_URL/health"); code=${r%%$'\n'*}; body=${r#*$'\n'}
     ver=$(json_str version "$body"); commit=$(json_str commit "$body")
-    ready=$(grep -o '"ready":[a-z]*' <<<"$body" | head -1 | cut -d: -f2)
     if [ "$code" = nocli ]; then
-      check_line warn "shef.cowork $o" "нет curl и wget" "ready: true" "установите curl"; svc_warns+=("нет curl и wget: адреса не проверены")
-    elif [ "$code" = 200 ] && [ "$ready" = true ]; then
-      check_line ok "shef.cowork $o" "готов, версия ${ver:-?}, коммит ${commit:-?}" "ready: true"
-      if grep -q '"missingScopes"' <<<"$body"; then
+      check_line warn "shef.cowork $COWORK_URL" "нет curl и wget" "ready: true" "установите curl"; svc_warns+=("нет curl и wget: адреса не проверены")
+    elif [ "$code" = 200 ] && json_true ready "$body"; then
+      check_line ok "shef.cowork $COWORK_URL" "готов, версия ${ver:-?}, коммит ${commit:-?}" "ready: true"
+      if grep -aqE '"missingScopes"[[:space:]]*:' <<<"$body"; then
         miss=$(json_list missingScopes "$body")
         if [ -z "$miss" ]; then
           check_line ok "Права приложения shef.cowork на портале" "все есть" "все права из карточки приложения"
@@ -358,21 +371,25 @@ check_urls() {
         echo "  ℹ Права приложения shef.cowork: сверки с порталом ещё не было."
       fi
     else
-      check_line fail "shef.cowork $o" "/health: $(code_text "$code")${ver:+, версия $ver}" "ready: true" \
-        "$( [ "$code" = 503 ] && echo 'Redis shef.cowork не отвечает: docker compose ps и журнал redis' || echo 'проверьте адрес (с путём /mcp-ai, если shef.cowork на общем домене с помощником), DNS и порт 443')"
-      svc_todo+=("shef.cowork $o: /health — $(code_text "$code")")
+      case $code in
+        000) why="нет соединения"; hint="проверьте адрес (с путём /mcp-ai, если shef.cowork на общем домене), DNS и порт" ;;
+        200) why="ответ 200, но ready не true"; hint="по адресу отвечает не shef.cowork: проверьте путь /mcp-ai" ;;
+        503) why="ответ 503"; hint="Redis shef.cowork не отвечает: docker compose ps и журнал redis" ;;
+        *) why="ответ $code"; hint="проверьте адрес (с путём /mcp-ai, если shef.cowork на общем домене) и порт" ;;
+      esac
+      check_line fail "shef.cowork $COWORK_URL" "/health: $why${ver:+, версия $ver}" "ready: true" "$hint"
+      svc_todo+=("shef.cowork $COWORK_URL: /health — $why")
     fi
   fi
   if [ -n "$PORTAL_URL" ]; then
-    o=$(url_origin "$PORTAL_URL")
     r=$(http_get "$PORTAL_URL"); code=${r%%$'\n'*}
     if [ "$code" = nocli ]; then
-      check_line warn "Связь с порталом $o" "нет curl и wget" "любой ответ HTTP" "установите curl"; svc_warns+=("нет curl и wget: адреса не проверены")
+      check_line warn "Связь с порталом $PORTAL_URL" "нет curl и wget" "любой ответ HTTP" "установите curl"; svc_warns+=("нет curl и wget: адреса не проверены")
     elif [ "$code" != 000 ]; then
-      check_line ok "Связь с порталом $o" "ответ $code" "любой ответ HTTP"
+      check_line ok "Связь с порталом $PORTAL_URL" "ответ $code" "любой ответ HTTP"
     else
-      check_line fail "Связь с порталом $o" "нет соединения" "любой ответ HTTP" "откройте с этой машины исходящий HTTPS до портала: shef.cowork обращается к REST портала"
-      svc_todo+=("нет связи с порталом $o")
+      check_line fail "Связь с порталом $PORTAL_URL" "нет соединения" "любой ответ HTTP" "откройте с этой машины исходящий HTTPS до портала: shef.cowork обращается к REST портала"
+      svc_todo+=("нет связи с порталом $PORTAL_URL")
     fi
   fi
 }
