@@ -86,6 +86,8 @@ run "urls: cowork без связи" "/health — нет соединения" $
 run "urls: портал недоступен" "✗ нет связи с порталом https://p.example.by" $stub "STUB_ASSISTANT=200|ok" "STUB_COWORK=200|$H"
 run "urls: не хватает прав" "порталу не хватает прав crm,im" $stub "STUB_ASSISTANT=200|ok" 'STUB_COWORK=200|{"ready":true,"version":"1.12.0","commit":"c","missingScopes":["crm","im"]}' "STUB_PORTAL=200|"
 run "urls: сверки прав не было" "сверки с порталом ещё не было" $stub "STUB_ASSISTANT=200|ok" 'STUB_COWORK=200|{"ready":true,"version":"1.12.0","commit":"c"}' "STUB_PORTAL=200|"
+run "urls: помощник JSON с версией" "сервер и база отвечают, версия 0.2.0, коммит abc1234" $stub 'STUB_ASSISTANT=200|{"status":"ok","ready":true,"version":"0.2.0","commit":"abc1234"}' "STUB_COWORK=200|$H" "STUB_PORTAL=200|"
+run "urls: помощник JSON ready:false" "✗ помощник https://a.example.by: /health — ответ 200" $stub 'STUB_ASSISTANT=200|{"ready":false}' "STUB_COWORK=200|$H" "STUB_PORTAL=200|"
 run "urls: 200 не ok — сбой" "✗ помощник https://a.example.by: /health — ответ 200" $stub "STUB_ASSISTANT=200|<html>" "STUB_COWORK=200|$H" "STUB_PORTAL=200|"
 # поля из ответа очищаются: разметка и кавычки не проходят в вывод
 run "urls: очистка версии" "версия 1.0scriptx" $stub "STUB_ASSISTANT=200|ok" 'STUB_COWORK=200|{"ready":true,"version":"1.0<script>x","commit":"c","missingScopes":[]}' "STUB_PORTAL=200|"

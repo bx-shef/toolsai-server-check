@@ -326,9 +326,11 @@ check_urls() {
     r=$(http_get "$ASSISTANT_URL/health"); code=${r%%$'\n'*}; body=${r#*$'\n'}
     if [ "$code" = nocli ]; then
       check_line warn "Помощник $o" "нет curl и wget" "ответ /health: 200 ok" "установите curl"; svc_warns+=("нет curl и wget: адреса не проверены")
-    elif [ "$code" = 200 ] && [ "${body:0:2}" = ok ]; then
-      check_line ok "Помощник $o" "/health: 200 ok — сервер и база отвечают" "ответ /health: 200 ok"
-      echo "  ℹ Версию помощник в /health не сообщает."
+    elif [ "$code" = 200 ] && { [ "${body:0:2}" = ok ] || grep -q '"ready":true' <<<"$body"; }; then
+      # Сейчас ответ — «ok»; JSON с ready/version/commit, как у shef.cowork, тоже принимается (toolsai-assistant#946).
+      ver=$(json_str version "$body"); commit=$(json_str commit "$body")
+      check_line ok "Помощник $o" "/health: 200 ok — сервер и база отвечают${ver:+, версия $ver}${commit:+, коммит $commit}" "ответ /health: 200 ok"
+      [ -n "$ver" ] || echo "  ℹ Версию помощник в /health не сообщает."
     else
       check_line fail "Помощник $o" "/health: $(code_text "$code")" "ответ /health: 200 ok" \
         "$( [ "$code" = 503 ] && echo 'база помощника недоступна: на сервере помощника docker compose ps и журнал postgres' || echo 'проверьте адрес, DNS, порт 443 и docker compose ps на сервере помощника')"
