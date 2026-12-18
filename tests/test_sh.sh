@@ -24,6 +24,7 @@ ARGS="--services-only"
 run "svc: 6/10/20 минимум" "Ядра процессора: 6 (норма 6 / 10)" $base TOOLSAI_CHECK_CORES=6 TOOLSAI_CHECK_MEM_GB=10 TOOLSAI_CHECK_DISK_GB=20 TOOLSAI_CHECK_AVX2=1
 run "svc: 10/13/30 средний" "Уровень по ресурсам: средний" $base TOOLSAI_CHECK_CORES=10 TOOLSAI_CHECK_MEM_GB=13 TOOLSAI_CHECK_DISK_GB=30 TOOLSAI_CHECK_AVX2=1
 run "svc: уровня запаса нет" "Уровень по ресурсам: средний" $base TOOLSAI_CHECK_CORES=32 TOOLSAI_CHECK_MEM_GB=64 TOOLSAI_CHECK_DISK_GB=500 TOOLSAI_CHECK_AVX2=1
+run "svc: большие серверы без запаса" "Уровень по ресурсам: средний" $base TOOLSAI_CHECK_CORES=1024 TOOLSAI_CHECK_MEM_GB=10000 TOOLSAI_CHECK_DISK_GB=10000 TOOLSAI_CHECK_AVX2=1
 run "svc: 5 ядер мало" "Итог: не готов" $base TOOLSAI_CHECK_CORES=5 TOOLSAI_CHECK_MEM_GB=16 TOOLSAI_CHECK_DISK_GB=50 TOOLSAI_CHECK_AVX2=1
 run "svc: 8/16 хватает (в режиме all — минимум)" "Итог: готово" $base TOOLSAI_CHECK_CORES=8 TOOLSAI_CHECK_MEM_GB=11 TOOLSAI_CHECK_DISK_GB=20 TOOLSAI_CHECK_AVX2=1
 run "svc: заголовок" "только под сервисы" $base TOOLSAI_CHECK_CORES=6 TOOLSAI_CHECK_MEM_GB=10 TOOLSAI_CHECK_DISK_GB=20 TOOLSAI_CHECK_AVX2=1
@@ -42,6 +43,7 @@ run "svc+vision: режим" "только под сервисы" $base TOOLSAI_
 run "svc+vision: 14 ГБ мало" "✗ память: есть 14 ГБ, нужно от 15 ГБ" $base TOOLSAI_CHECK_CORES=10 TOOLSAI_CHECK_MEM_GB=14 TOOLSAI_CHECK_DISK_GB=23 TOOLSAI_CHECK_AVX2=1
 # --assistant-host: сервер только под помощника — норма 2 / 4 / 20 (server/README.md помощника), AVX2 не нужен
 ARGS="--assistant-host"
+run "assistant: большие серверы без дополнительных уровней" "Уровень по ресурсам: минимум" $base TOOLSAI_CHECK_CORES=1024 TOOLSAI_CHECK_MEM_GB=10000 TOOLSAI_CHECK_DISK_GB=10000 TOOLSAI_CHECK_AVX2=0 TOOLSAI_CHECK_COMPOSE=2.24
 ast="TOOLSAI_CHECK_DOCKER=1 TOOLSAI_CHECK_VIRT=kvm TOOLSAI_CHECK_PORTS= TOOLSAI_CHECK_COMPOSE=2.29.1"
 run "ast: 2/4/20 готово" "Итог: готово" $ast TOOLSAI_CHECK_CORES=2 TOOLSAI_CHECK_MEM_GB=4 TOOLSAI_CHECK_DISK_GB=20 TOOLSAI_CHECK_AVX2=0
 run "ast: заголовок" "сервер только под помощника" $ast TOOLSAI_CHECK_CORES=2 TOOLSAI_CHECK_MEM_GB=4 TOOLSAI_CHECK_DISK_GB=20 TOOLSAI_CHECK_AVX2=0

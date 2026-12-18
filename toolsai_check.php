@@ -13,7 +13,9 @@
 
 const TOOLSAI_CHECK_VERSION = '1.3.0';
 const TOOLSAI_LICENSE_HOST = 'license.bx-shef.by';
-const TOOLSAI_MIN_DISK_GB = 20; // «минимум» из системных требований, свободно сверх Битрикса
+// BEGIN GENERATED REQUIREMENTS
+const TOOLSAI_MIN_DISK_GB = 20;
+// END GENERATED REQUIREMENTS
 
 /** Минимальные версии модулей Битрикс24: модуль => версия (null — достаточно наличия). */
 function toolsai_min_modules(): array

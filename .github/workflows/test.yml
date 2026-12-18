@@ -10,6 +10,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
+      - run: python3 sync_requirements.py --check
       - run: php -l toolsai_check.php
       - run: php tests/test_php.php
       - run: bash -n toolsai_check.sh
