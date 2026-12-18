@@ -1,0 +1,47 @@
+{
+  "combined": {
+    "minimum": [
+      8,
+      16,
+      20
+    ],
+    "medium": [
+      12,
+      24,
+      30
+    ],
+    "reserve": [
+      16,
+      32,
+      50
+    ]
+  },
+  "services": {
+    "minimum": [
+      6,
+      10,
+      20
+    ],
+    "medium": [
+      10,
+      13,
+      30
+    ]
+  },
+  "assistant_host": [
+    2,
+    4,
+    20
+  ],
+  "vision_addition": [
+    4,
+    5,
+    3
+  ],
+  "assistant_addition": [
+    2,
+    3,
+    5
+  ],
+  "assistant_compose_minimum": "2.24"
+}

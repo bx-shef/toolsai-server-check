@@ -8,33 +8,21 @@
 
 VERSION="1.3.0"
 
-# Уровни: ядра / память ГБ / диск ГБ свободно сверх Битрикса
-MIN_CORES=8;  MIN_MEM=16; MIN_DISK=20
+# Пороговые значения сгенерированы из requirements.json.
+# BEGIN GENERATED REQUIREMENTS
+MIN_CORES=8; MIN_MEM=16; MIN_DISK=20
 MID_CORES=12; MID_MEM=24; MID_DISK=30
 FUL_CORES=16; FUL_MEM=32; FUL_DISK=50
-
-# Режим --services-only: отдельная ВМ только под сервисы (Битрикс24 на другой ВМ).
-# Уровни — расчёт по таблице требований; уровня «с запасом» нет.
-SVC_MIN_CORES=6;  SVC_MIN_MEM=10; SVC_MIN_DISK=20
+SVC_MIN_CORES=6; SVC_MIN_MEM=10; SVC_MIN_DISK=20
 SVC_MID_CORES=10; SVC_MID_MEM=13; SVC_MID_DISK=30
-MODE=all
-
-# Флаг --vision: зрение — модель для картинок (bx-shef/toolsai-vision), по желанию.
-# Добавка к каждому уровню: ядра на время разбора картинки / память ГБ (лимит контейнера) / диск ГБ под веса.
 VIS_CORES=4; VIS_MEM=5; VIS_DISK=3
-VISION=0
-
-# Помощник (bx-shef/toolsai-assistant, каталог server/): веб-процесс и воркер на Go, Postgres, shef.cowork с Redis, Caddy.
-# --assistant-host: сервер только под помощника. Норма — раздел «Что нужно» server/README.md помощника:
-# от 2 CPU, 4 ГБ памяти, 20 ГБ диска, Docker Compose 2.24+. Своих моделей там нет — AVX2 не нужен.
 AST_HOST_CORES=2; AST_HOST_MEM=4; AST_HOST_DISK=20
-# --with-assistant: помощник на этой же ВМ. Добавка к каждому уровню:
-# ядра — предел веб-процесса по умолчанию (ASSISTANT_CPUS=2);
-# память — сумма пределов контейнеров по умолчанию (1 ГБ + 512 + 512 + 512 + 128 + 256 МБ ≈ 3 ГБ);
-# диск — образы (~1 ГБ), журналы контейнеров (до 0,4 ГБ), база и файлы чата.
 AST_CORES=2; AST_MEM=3; AST_DISK=5
-WITH_AST=0
 COMPOSE_MIN="2.24"
+# END GENERATED REQUIREMENTS
+MODE=all
+VISION=0
+WITH_AST=0
 ASSISTANT_URL=""; COWORK_URL=""; PORTAL_URL=""; URLS_ONLY=0
 
 # Переопределения нужны тестам (подставляют значения вместо чтения системы).
@@ -119,8 +107,8 @@ json_true() { grep -aqE "\"$1\"[[:space:]]*:[[:space:]]*true" <<<"$2"; }
 # Уровень по ресурсам: min / mid / full / none
 level_of() { # cores mem disk
   local c=$1 m=$2 d=$3
-  if [ "$c" -ge $FUL_CORES ] && [ "$m" -ge $FUL_MEM ] && [ "$d" -ge $FUL_DISK ]; then echo full
-  elif [ "$c" -ge $MID_CORES ] && [ "$m" -ge $MID_MEM ] && [ "$d" -ge $MID_DISK ]; then echo mid
+  if [ "$MODE" = all ] && [ "$c" -ge $FUL_CORES ] && [ "$m" -ge $FUL_MEM ] && [ "$d" -ge $FUL_DISK ]; then echo full
+  elif [ "$MODE" != ast ] && [ "$c" -ge $MID_CORES ] && [ "$m" -ge $MID_MEM ] && [ "$d" -ge $MID_DISK ]; then echo mid
   elif [ "$c" -ge $MIN_CORES ] && [ "$m" -ge $MIN_MEM ] && [ "$d" -ge $MIN_DISK ]; then echo min
   else echo none; fi
 }
@@ -188,11 +176,8 @@ main() {
   if [ "$MODE" = svc ]; then
     MIN_CORES=$SVC_MIN_CORES; MIN_MEM=$SVC_MIN_MEM; MIN_DISK=$SVC_MIN_DISK
     MID_CORES=$SVC_MID_CORES; MID_MEM=$SVC_MID_MEM; MID_DISK=$SVC_MID_DISK
-    FUL_CORES=999; FUL_MEM=9999; FUL_DISK=9999
   elif [ "$MODE" = ast ]; then
     MIN_CORES=$AST_HOST_CORES; MIN_MEM=$AST_HOST_MEM; MIN_DISK=$AST_HOST_DISK
-    MID_CORES=999; MID_MEM=9999; MID_DISK=9999
-    FUL_CORES=999; FUL_MEM=9999; FUL_DISK=9999
   fi
   if [ "$VISION" = 1 ]; then
     MIN_CORES=$((MIN_CORES + VIS_CORES)); MIN_MEM=$((MIN_MEM + VIS_MEM)); MIN_DISK=$((MIN_DISK + VIS_DISK))
